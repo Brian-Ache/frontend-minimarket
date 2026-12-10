@@ -80,3 +80,32 @@ export async function getResumenDiarioVentas(fecha: string): Promise<ResumenVent
   });
   return data;
 }
+
+/** Todas las ventas de un corte, paginando de a 100 (techo del backend). */
+export async function getVentasPorSesion(idSesion: string): Promise<Venta[]> {
+  const size = 100;
+  const todas: Venta[] = [];
+  let page = 0;
+
+  while (true) {
+    const { data } = await api.get<PaginatedResponse<Venta>>(
+      `/api/ventas/v1/sesion/${idSesion}`,
+      { params: { page, size } }
+    );
+
+    todas.push(...data.content);
+
+    if (data.content.length === 0 || page + 1 >= data.totalPages) break;
+    page++;
+  }
+
+  return todas;
+}
+
+/** Desglose por método de pago de un corte concreto. */
+export async function getResumenVentasPorSesion(idSesion: string): Promise<ResumenVentas> {
+  const { data } = await api.get<ResumenVentas>(
+    `/api/ventas/v1/resumen/sesion/${idSesion}`
+  );
+  return data;
+}

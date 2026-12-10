@@ -79,6 +79,67 @@ export async function getResumenDiario(fecha: string): Promise<ResumenCaja> {
   return data;
 }
 
+/** Corte cerrado con el desglose congelado al momento del cierre. */
+export interface Corte {
+  id: string;
+  fechaApertura: string;
+  fechaCierre: string | null;
+  saldoInicial: number;
+  saldoEsperado: number;
+  saldoReal: number;
+  diferencia: number;
+  montoRetirado: number | null;
+  saldoDejado: number | null;
+  observaciones: string | null;
+  idUsuarioApertura: string;
+  idUsuarioCierre: string | null;
+  resumen: ResumenCaja | null;
+}
+
+/** Historial completo de cortes, paginando de a 100 (techo del backend). */
+export async function getHistorialCortes(): Promise<Corte[]> {
+  const size = 100;
+  const todos: Corte[] = [];
+  let page = 0;
+
+  while (true) {
+    const { data } = await api.get<PaginatedResponse<Corte>>(
+      "/api/caja/v1/corte/historial",
+      { params: { page, size } }
+    );
+
+    todos.push(...data.content);
+
+    if (data.content.length === 0 || page + 1 >= data.totalPages) break;
+    page++;
+  }
+
+  return todos;
+}
+
+/** Movimientos de un corte concreto, paginando de a 100. */
+export async function getMovimientosPorSesion(
+  idSesion: string
+): Promise<MovimientoCaja[]> {
+  const size = 100;
+  const todos: MovimientoCaja[] = [];
+  let page = 0;
+
+  while (true) {
+    const { data } = await api.get<PaginatedResponse<MovimientoCaja>>(
+      `/api/caja/v1/movimientos/sesion/${idSesion}`,
+      { params: { page, size } }
+    );
+
+    todos.push(...data.content);
+
+    if (data.content.length === 0 || page + 1 >= data.totalPages) break;
+    page++;
+  }
+
+  return todos;
+}
+
 /** Movimientos en un rango (ISO naive local, sin Z). Sin rango el backend usa el turno abierto. */
 export async function getMovimientosPorRango(
   desde: string,

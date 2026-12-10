@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { getMovimientosPorRangoCompleto, type MovimientoCaja } from "@/services/cajaService";
-import { rangoDelDia } from "./fechas";
+import {
+  getMovimientosPorSesion,
+  type Corte,
+  type MovimientoCaja,
+} from "@/services/cajaService";
 
 interface EntradasProps {
-  date: Date;
+  corte: Corte | null;
+  cajaAbierta: boolean;
   refresco: number;
 }
 
@@ -12,18 +16,24 @@ function horaDe(iso: string): string {
   return d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function Entradas({ date, refresco }: EntradasProps) {
+export default function Entradas({ corte, cajaAbierta, refresco }: EntradasProps) {
   const [entradas, setEntradas] = useState<MovimientoCaja[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    const { desde, hasta } = rangoDelDia(date);
-    setCargando(true);
     setError(null);
 
-    getMovimientosPorRangoCompleto(desde, hasta)
+    if (!corte || cajaAbierta) {
+      setEntradas([]);
+      setCargando(false);
+      return;
+    }
+
+    setCargando(true);
+
+    getMovimientosPorSesion(corte.id)
       .then((movs) => {
         if (mounted) {
           setEntradas(
@@ -45,7 +55,7 @@ export default function Entradas({ date, refresco }: EntradasProps) {
     return () => {
       mounted = false;
     };
-  }, [date, refresco]);
+  }, [corte?.id, cajaAbierta, refresco]);
 
   return (
     <div className="min-h-0 md:h-full flex flex-col bg-background border border-border rounded-md overflow-hidden">
@@ -62,7 +72,13 @@ export default function Entradas({ date, refresco }: EntradasProps) {
           <p className="text-sm text-slate-400 text-center p-3">Cargando entradas...</p>
         )}
         {!cargando && !error && entradas.length === 0 && (
-          <p className="text-sm text-slate-400 text-center p-3">No hay entradas en este día.</p>
+          <p className="text-sm text-slate-400 text-center p-3">
+            {cajaAbierta
+              ? "Las entradas aparecen al cerrar la caja."
+              : !corte
+                ? "No hay un corte seleccionado."
+                : "No hay entradas en este corte."}
+          </p>
         )}
         {!cargando && !error && entradas.length > 0 && (
           <div className="flex flex-col">

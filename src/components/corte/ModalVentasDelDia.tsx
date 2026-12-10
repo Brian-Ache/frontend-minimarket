@@ -10,16 +10,29 @@ import {
 } from "@/components/ui/dialog";
 import {
   anularVenta,
-  getVentasPorFechaCompleto,
+  getVentasPorSesion,
   type Venta,
 } from "@/services/ventaService";
-import { rangoDelDia } from "./fechas";
+import type { Corte } from "@/services/cajaService";
 
 interface ModalVentasDelDiaProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  date: Date;
+  corte: Corte | null;
   onVentaAnulada?: () => void;
+}
+
+function fechaHoraDe(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function horaDe(iso: string): string {
@@ -38,7 +51,7 @@ function formatearMonto(n: number): string {
 export default function ModalVentasDelDia({
   open,
   onOpenChange,
-  date,
+  corte,
   onVentaAnulada,
 }: ModalVentasDelDiaProps) {
   const [ventas, setVentas] = useState<Venta[]>([]);
@@ -54,13 +67,20 @@ export default function ModalVentasDelDia({
     if (!open) return;
 
     let mounted = true;
-    const { desde, hasta } = rangoDelDia(date);
-    setCargando(true);
     setError(null);
     setErrorAnulacion(null);
     setAnuladas(new Set());
 
-    getVentasPorFechaCompleto(desde, hasta)
+    if (!corte) {
+      setVentas([]);
+      setSelectedId(null);
+      setCargando(false);
+      return;
+    }
+
+    setCargando(true);
+
+    getVentasPorSesion(corte.id)
       .then((lista) => {
         if (!mounted) return;
         const ordenadas = [...lista].sort(
@@ -73,7 +93,7 @@ export default function ModalVentasDelDia({
         if (mounted) {
           setError(
             (err as { response?: { data?: { error?: string } } }).response?.data?.error ||
-              "Error al cargar las ventas del día"
+              "Error al cargar las ventas del corte"
           );
         }
       })
@@ -84,7 +104,7 @@ export default function ModalVentasDelDia({
     return () => {
       mounted = false;
     };
-  }, [open, date]);
+  }, [open, corte?.id]);
 
   useEffect(() => {
     setErrorAnulacion(null);
@@ -171,10 +191,10 @@ export default function ModalVentasDelDia({
       >
         <DialogHeader className="shrink-0 border-b border-slate-200 px-4 py-3">
           <DialogTitle className="text-2xl font-bold tracking-tight text-slate-800">
-            Ventas del Día
+            Ventas del Corte
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Detalle de ventas del día {date.toLocaleDateString("es-AR")}.
+            Detalle de ventas del corte abierto el {fechaHoraDe(corte?.fechaApertura ?? null)}.
           </DialogDescription>
         </DialogHeader>
 
@@ -198,7 +218,7 @@ export default function ModalVentasDelDia({
                 className="flex-1 min-h-0 space-y-2 overflow-y-auto p-3"
               >
                 {ventas.length === 0 ? (
-                  <div className="text-sm text-slate-500">No hay ventas en este día.</div>
+                  <div className="text-sm text-slate-500">No hay ventas en este corte.</div>
                 ) : (
                   ventas.map((venta) => {
                     const isSelected = venta.id === seleccionada?.id;
@@ -234,7 +254,7 @@ export default function ModalVentasDelDia({
 
               <div className="shrink-0 flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-sm text-slate-500">
                 <span>[↑/↓] Navegar</span>
-                <span>{date.toLocaleDateString("es-AR")}</span>
+                <span>Corte: {fechaHoraDe(corte?.fechaApertura ?? null)}</span>
               </div>
             </section>
 

@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { getMovimientosPorRangoCompleto, type MovimientoCaja } from "@/services/cajaService";
-import { rangoDelDia } from "./fechas";
+import {
+  getMovimientosPorSesion,
+  type Corte,
+  type MovimientoCaja,
+} from "@/services/cajaService";
 
 interface SalidasProps {
-  date: Date;
+  corte: Corte | null;
+  cajaAbierta: boolean;
   refresco: number;
 }
 
@@ -17,18 +21,24 @@ function descripcionDe(salida: MovimientoCaja): string {
   return salida.motivo ?? "—";
 }
 
-export default function Salidas({ date, refresco }: SalidasProps) {
+export default function Salidas({ corte, cajaAbierta, refresco }: SalidasProps) {
   const [salidas, setSalidas] = useState<MovimientoCaja[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    const { desde, hasta } = rangoDelDia(date);
-    setCargando(true);
     setError(null);
 
-    getMovimientosPorRangoCompleto(desde, hasta)
+    if (!corte || cajaAbierta) {
+      setSalidas([]);
+      setCargando(false);
+      return;
+    }
+
+    setCargando(true);
+
+    getMovimientosPorSesion(corte.id)
       .then((movs) => {
         if (mounted) {
           setSalidas(movs.filter((m) => m.tipo === "SALIDA"));
@@ -46,7 +56,7 @@ export default function Salidas({ date, refresco }: SalidasProps) {
     return () => {
       mounted = false;
     };
-  }, [date, refresco]);
+  }, [corte?.id, cajaAbierta, refresco]);
 
   return (
     <div className="min-h-0 md:h-full flex flex-col bg-background border border-border rounded-md overflow-hidden">
@@ -63,7 +73,13 @@ export default function Salidas({ date, refresco }: SalidasProps) {
           <p className="text-sm text-slate-400 text-center p-3">Cargando salidas...</p>
         )}
         {!cargando && !error && salidas.length === 0 && (
-          <p className="text-sm text-slate-400 text-center p-3">No hay salidas en este día.</p>
+          <p className="text-sm text-slate-400 text-center p-3">
+            {cajaAbierta
+              ? "Las salidas aparecen al cerrar la caja."
+              : !corte
+                ? "No hay un corte seleccionado."
+                : "No hay salidas en este corte."}
+          </p>
         )}
         {!cargando && !error && salidas.length > 0 && (
           <div className="flex flex-col">

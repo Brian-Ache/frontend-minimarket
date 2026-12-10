@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { getResumenDiarioVentas, type ResumenVentas } from "@/services/ventaService";
-import { aFechaISO } from "./fechas";
+import {
+  getResumenVentasPorSesion,
+  type ResumenVentas,
+} from "@/services/ventaService";
+import type { Corte } from "@/services/cajaService";
 
 interface VentasPorTipoProps {
-  date: Date;
+  corte: Corte | null;
+  cajaAbierta: boolean;
   refresco: number;
 }
 
@@ -14,17 +18,28 @@ function monto(n: number | null | undefined): string {
   return `$${n.toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
-export default function VentasPorTipo({ date, refresco }: VentasPorTipoProps) {
+export default function VentasPorTipo({
+  corte,
+  cajaAbierta,
+  refresco,
+}: VentasPorTipoProps) {
   const [resumen, setResumen] = useState<ResumenVentas | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    setCargando(true);
     setError(null);
 
-    getResumenDiarioVentas(aFechaISO(date))
+    if (!corte || cajaAbierta) {
+      setResumen(null);
+      setCargando(false);
+      return;
+    }
+
+    setCargando(true);
+
+    getResumenVentasPorSesion(corte.id)
       .then((data) => {
         if (mounted) setResumen(data);
       })
@@ -40,7 +55,9 @@ export default function VentasPorTipo({ date, refresco }: VentasPorTipoProps) {
     return () => {
       mounted = false;
     };
-  }, [date, refresco]);
+  }, [corte?.id, cajaAbierta, refresco]);
+
+  const sinDatos = !corte || cajaAbierta || !resumen;
 
   return (
     <Card className="min-h-0 md:h-full flex flex-col bg-background border border-border ring-0 shadow-none">
@@ -57,27 +74,34 @@ export default function VentasPorTipo({ date, refresco }: VentasPorTipoProps) {
         {cargando && !error && (
           <p className="text-sm text-slate-400 text-center">Cargando ingresos...</p>
         )}
+        {sinDatos && !error && !cargando && (
+          <p className="text-sm text-slate-400 text-center">
+            {cajaAbierta
+              ? "Los métodos de pago aparecen al cerrar la caja."
+              : "No hay un corte seleccionado."}
+          </p>
+        )}
 
-        {!cargando && !error && resumen && (
-          <>
+        {!error && (
+          <div className={sinDatos ? "flex flex-col gap-3 opacity-50 grayscale" : "flex flex-col gap-3"}>
             {/* Efectivo */}
             <div className="p-4 rounded-lg bg-slate-50 border border-slate-200/60 flex flex-col">
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Efectivo</p>
-              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen.totalEfectivo)}</p>
+              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen?.totalEfectivo)}</p>
             </div>
 
             {/* Posnet / Tarjetas */}
             <div className="p-4 rounded-lg bg-slate-50 border border-slate-200/60 flex flex-col">
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Posnet / Tarjetas</p>
-              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen.totalTarjeta)}</p>
+              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen?.totalTarjeta)}</p>
             </div>
 
             {/* Transferencias / QR */}
             <div className="p-4 rounded-lg bg-slate-50 border border-slate-200/60 flex flex-col">
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Transferencias / QR</p>
-              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen.totalTransferencia)}</p>
+              <p className="text-2xl font-bold text-slate-800 mt-0.5">{monto(resumen?.totalTransferencia)}</p>
             </div>
-          </>
+          </div>
         )}
       </CardContent>
     </Card>
